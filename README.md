@@ -1,222 +1,173 @@
+<div align="center">
+
+<img src="frontend/src/assets/navora-logo.svg" width="72" alt="Navora logo" />
+
 # Navora
 
-**City Explore & Travel Planning Platform**
+**Discover places. Plan better journeys.**
 
-Navora is a full-stack web app for discovering places, saving trips, and building day-by-day itineraries. It is split into two Vercel projects from the same repository:
+A city exploration and trip-planning platform for Dhaka: find landmarks and community favourites, save them, and turn them into a day-by-day itinerary that fits your time, budget and travel mode.
+
+[**Open the app →**](https://navora-pi.vercel.app) &nbsp;·&nbsp; [API health](https://navora-api-rouge.vercel.app/health) &nbsp;·&nbsp; [API contract](backend/docs/openapi.yaml)
+
+[![Backend CI](https://github.com/MinazurRahman/Navora/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/MinazurRahman/Navora/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/MinazurRahman/Navora/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/MinazurRahman/Navora/actions/workflows/frontend-ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+
+<img src="docs/screenshots/home.jpg" alt="Navora home page" width="900" />
+
+</div>
+
+---
+
+## Features
+
+| | |
+|---|---|
+| **Explore** | Browse 82 approved places in and around Dhaka with categories, tags, ratings, opening hours and photo galleries. |
+| **Search and map** | Full-text search, "near me" radius search with PostGIS, category, fee and rating filters, and a Leaflet map with "search this area". |
+| **Save places** | Bookmark places to your profile. |
+| **Plan trips** | Save a trip's dates, budget, interests, travel mode and accessibility needs. |
+| **Itineraries** | Generate day-by-day plans with travel times, feasibility checks (opening hours, visit length, travel time, getting back in time) and route optimisation. |
+| **Community** | Anyone signed in can submit a place. Submissions start as *pending*; moderators approve or reject them with a reason. |
+| **Reviews** | Rate and review places. |
+| **Accounts** | Email and password (argon2id), password reset, and optional Google sign-in. |
+| **AI trip assistant** | Optional and off by default: explains an itinerary using only the plan's own data, via Ollama. |
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/explore.jpg" alt="Explore places with a map" /></td>
+    <td><img src="docs/screenshots/place.jpg" alt="Place detail with photo gallery" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Explore with search, filters and a map</sub></td>
+    <td align="center"><sub>Place details with credited photos</sub></td>
+  </tr>
+</table>
+
+## Architecture
+
+One repository, two Vercel projects:
 
 | Project | Directory | What it is |
-|---------|-----------|------------|
-| `navora-api` | `backend/` | Express 5 REST API (Vercel Function) |
-| `navora-web` | `frontend/` | React 19 + Vite SPA (static) |
+|---|---|---|
+| `navora-web` | [`frontend/`](frontend) | React 19 + Vite single-page app (static) |
+| `navora-api` | [`backend/`](backend) | Express 5 REST API under `/api/v1`, run as a Vercel Function |
 
-**Live:** API at `https://navora-api-rouge.vercel.app` — the frontend is deployed on Vercel from `main`.
+The backend is organised into feature modules (`auth`, `places`, `reviews`, `savedPlaces`, `trips`, `itineraries`, `routing`, `recommendations`, `assistant`, `health`). Each has its own routes, schemas, service and repository. External services sit behind small integration layers (maps, AI, mail, Redis), so a provider can be swapped without touching the modules. [`backend/docs/openapi.yaml`](backend/docs/openapi.yaml) is the authoritative API contract, and contract tests keep the code in line with it.
 
----
+## Tech stack
 
-## 🗺️ What Navora does
+| Area | Tools |
+|---|---|
+| Backend | Node.js 22 (ESM), Express 5, Knex, Zod, pino |
+| Data | PostgreSQL with PostGIS, `pg_trgm` and `citext` (Neon in production), Upstash Redis for caching and rate limits |
+| Auth and security | argon2id password hashing, HS256 JWT access and refresh tokens, helmet, explicit CORS allow-list, per-route rate limits |
+| Routing | OpenRouteService for road routing, or a built-in distance estimate that needs no key |
+| Frontend | React 19, Vite, React Router, TanStack Query, Leaflet / React Leaflet, lucide icons, CSS Modules |
+| Testing | Vitest and supertest (unit, API, integration, OpenAPI contract), Playwright end-to-end |
+| CI and hosting | GitHub Actions (backend and frontend), Vercel |
 
-- **Explore places** — community-submitted locations with categories, tags, ratings, reviews, opening hours, and photos
-- **Search & filter** — full-text search, nearby search (PostGIS radius), category/fee/rating filters
-- **Save places** — bookmark approved places to your profile
-- **Plan trips** — save trip requirements (budget, dates, interests, accessibility needs)
-- **Generate itineraries** — day-by-day plans with travel times, feasibility checks, and route optimisation
-- **Moderation workflow** — submitted places start `PENDING`; moderators approve/reject with reasons
-- **Google sign-in** — OAuth via Google Cloud Console (optional)
-- **AI Trip Assistant** — optional rule-grounded AI explanations of your itinerary (off by default)
+## Getting started
 
----
+**Prerequisites:** Node.js 22.12 or later, Docker (for local PostgreSQL + PostGIS), and a free [Upstash](https://upstash.com) Redis database.
 
-## 🧱 Stack
-
-**Backend** (`backend/`)
-- Node.js ≥ 22.12 (ESM), Express 5
-- PostgreSQL + PostGIS (Neon in production), Knex query builder
-- Upstash Redis (cache + rate limiting, REST API)
-- zod validation, argon2id passwords, HS256 JWT, pino logging
-- Vitest + supertest + OpenAPI contract tests
-
-**Frontend** (`frontend/`)
-- React 19, Vite, React Router
-- TanStack Query, Leaflet (maps), Lucide icons
-- Vitest + Playwright (E2E)
-
----
-
-## 📚 Documentation
-
-| Doc | Location | What it covers |
-|-----|----------|----------------|
-| Contributing guide | `CONTRIBUTING.md` | Ground rules, backend setup, daily workflow, PR checklist |
-| Deployment guide | `DEPLOYMENT.md` | Creating Neon + Upstash services, Vercel deployment steps, env vars |
-| Backend reference | `backend/README.md` | Architecture, modules, endpoints, caching, rate limits, auth |
-| API contract | `backend/docs/openapi.yaml` | OpenAPI 3.1 spec — authoritative frontend contract |
-| Engineering instructions | `CLAUDE.md` | Detailed architecture and coding rules for AI-assisted work |
-
----
-
-## 🚀 Quick start (backend)
+### Backend
 
 ```bash
 cd backend
 npm ci
-cp .env.example .env   # edit values; never commit .env
+cp .env.example .env        # set DATABASE_URL, JWT_SECRET, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
+docker compose up -d        # PostgreSQL + PostGIS
+npm run migrate:latest      # tables and extensions
+npm run seed                # categories and tags
+npm run seed:demo           # optional: demo places with photos
+npm run dev                 # http://localhost:3000/ready → "ready"
 ```
 
-You need:
-- PostgreSQL 15+ with PostGIS (Docker: `docker compose up -d` in `backend/`)
-- An Upstash Redis database (free tier)
-- Optional: OpenRouteService key for real road routing (default is `estimate`, no key needed)
-
-Then:
-
-```bash
-npm run migrate:latest   # creates tables + PostGIS/pg_trgm/citext extensions
-npm run seed             # categories and tags
-npm run seed:demo        # optional: 82 demo places with photos
-npm test
-npm run dev              # http://localhost:3000/ready → "ready"
-```
-
-Required `.env` variables: `DATABASE_URL`, `JWT_SECRET` (≥ 32 chars), `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
-
-### Generate a JWT secret
+Generate a JWT secret (32+ characters):
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
----
-
-## 🌐 Deploy on Vercel
-
-See `DEPLOYMENT.md` for the full steps. Summary:
-
-1. **Database:** create a Neon PostgreSQL project (PostGIS, `pg_trgm`, `citext` supported). Copy the **pooled** connection string ending in `?sslmode=require`.
-2. **Redis:** create an Upstash Redis database; copy its REST URL and REST token.
-3. **API project** (`navora-api`): import this repo, Root Directory `backend`, framework **Other**. Add env vars:
-
-| Variable | Production value |
-|----------|------------------|
-| `NODE_ENV` | `production` |
-| `DATABASE_URL` | Neon pooled connection string |
-| `DB_POOL_MAX` | `3` |
-| `JWT_SECRET` | ≥ 32 random chars |
-| `UPSTASH_REDIS_REST_URL` | from Upstash |
-| `UPSTASH_REDIS_REST_TOKEN` | from Upstash |
-| `TRUST_PROXY` | `1` |
-| `CORS_ORIGINS` | your web app URL (no trailing slash) |
-| `APP_BASE_URL` | same as `CORS_ORIGINS` |
-
-
-4. **Web project** (`navora-web`): same repo, Root Directory `frontend`, Vite detected automatically. Add:
-
-| Variable | Production value |
-|----------|------------------|
-| `VITE_API_BASE_URL` | `https://<your-api-url>/api/v1` |
-| `VITE_GOOGLE_CLIENT_ID` | same as backend `GOOGLE_CLIENT_ID` |
-
-5. Redeploy both after changing env vars. Verify: `https://<api-url>/health` and `/ready`.
-
----
-
-## 🗄️ Prepare the production database
-
-Once Neon is created, run from `backend/` (pointing `DATABASE_URL` at Neon):
-
-```powershell
-# PowerShell (Windows)
-$env:DATABASE_URL = "postgresql://...neon.tech/navora?sslmode=require"
-npm run migrate:latest   # tables + extensions
-npm run seed             # categories and tags
-npm run seed:demo        # optional: demo places
-```
+### Frontend
 
 ```bash
-# macOS / Linux
-DATABASE_URL="postgresql://...?sslmode=require" npm run migrate:latest
+cd frontend
+npm ci
+cp .env.example .env        # VITE_API_BASE_URL=http://localhost:3000/api/v1
+npm run dev                 # http://localhost:5173
 ```
 
-Migrations are **never** run automatically on deploy — run them yourself before deploying code that needs new tables.
+Road routing defaults to a built-in estimate, so no maps key is needed. Google sign-in and the AI assistant are optional; see [`backend/.env.example`](backend/.env.example).
 
----
----
+## Testing
 
-## 🔐 Security
+```bash
+# backend/
+npm test                    # unit, API and contract tests (no database needed)
+# integration tests need a disposable TEST_DATABASE_URL with PostGIS (they wipe it)
 
-- Never commit `.env` or real secrets (`.gitignore` covers it; only `.env.example` is tracked).
-- Rotate any credential that was accidentally committed — deleting the commit is not enough.
-- CORS is an explicit allow-list; the web app's origin must be in `CORS_ORIGINS` on the API.
-- Password reset links use `MAIL_PROVIDER=log` (writes to server logs) until a mail provider is added.
-- Google sign-in: add your live web URL to Google Cloud Console → OAuth client → **Authorized JavaScript origins**.
+# frontend/
+npm test                    # unit tests
+npm run test:e2e            # Playwright end-to-end
+```
 
----
+## Deployment
 
-## 👥 Roles
+Production runs on **Vercel** (API and web), **Neon** (PostgreSQL with PostGIS) and **Upstash** (Redis). Migrations are never run on deploy; run them yourself against the production database first. Full steps are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
-| Role | Can do |
-|------|--------|
-| `user` | Register, log in, submit places, review, save places, plan trips |
-| `moderator` | Approve/reject places, view moderation queue |
+## Roles
+
+| Role | Can |
+|---|---|
+| `user` | Register, sign in, submit places, review, save places, plan trips |
+| `moderator` | Everything a user can, plus approve or reject submitted places |
 | `admin` | Full access |
 
-To make yourself a moderator on the live site:
+Promote an account from `backend/` with `npm run set-role -- you@example.com moderator`.
 
-1. Register an account on the deployed frontend
-2. From `backend/`, run:
-   ```powershell
-   $env:DATABASE_URL = "<neon-pooled-connection-string>"
-   npm run set-role -- you@example.com moderator
-   ```
+## Security
 
----
+- Secrets only in environment variables; `.env` is never committed.
+- Passwords hashed with argon2id; short-lived access tokens with refresh-token rotation.
+- Every request body validated with Zod; CORS is an explicit allow-list; helmet sets the security headers.
+- Rate limits per route, backed by Redis, so they hold across serverless instances.
+- Health probes (`/health`, `/ready`) sit outside `/api/v1` and are never rate limited.
 
-## 🧪 Testing
+## Documentation
 
-Backend (from `backend/`):
+| Doc | What it covers |
+|---|---|
+| [`backend/README.md`](backend/README.md) | Architecture, modules, endpoints, caching, rate limits, auth |
+| [`backend/docs/openapi.yaml`](backend/docs/openapi.yaml) | OpenAPI 3.1 contract |
+| [`DEPLOYMENT.md`](DEPLOYMENT.md) | Neon, Upstash and Vercel setup, environment variables |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, workflow and pull request checklist |
 
-```bash
-npm test            # all tests
-npm run test:watch  # watch mode
-```
-
-Unit and API tests need no database. Integration tests need a disposable `TEST_DATABASE_URL` (PostGIS) — they wipe it.
-
-Frontend (from `frontend/`):
-
-```bash
-npm test      # unit tests
-npm run test:e2e  # Playwright E2E
-```
-
----
-
-## 📂 Repository structure
+## Project structure
 
 ```
 Navora/
-├── backend/              # Express 5 API (Vercel root directory)
-│   ├── src/              # app.js, server.js, config, middleware, modules, integrations, shared
-│   ├── migrations/       # Knex migrations (ESM, raw SQL for PostGIS)
-│   ├── seeds/            # reference data (categories, tags)
-│   ├── scripts/          # seed:demo, set-role
-│   ├── tests/            # unit, api, integration, contract
-│   ├── docs/             # openapi.yaml (API contract)
-│   ├── vercel.json       # Vercel Function config
-│   ├── package.json
-│   └── README.md         # backend details
-├── frontend/             # React + Vite SPA (Vercel root directory)
-│   ├── src/              # components, pages, features, lib
-│   ├── vercel.json
-│   └── package.json
-├── .github/workflows/    # CI (backend + frontend)
-├── CLAUDE.md             # AI coding agent instructions
-├── CONTRIBUTING.md       # contributor guide
-├── DEPLOYMENT.md         # Vercel + Neon + Upstash deployment
-└── README.md             # this file
+├── backend/          Express API: src/ (config, middleware, modules, integrations),
+│                     migrations/, seeds/, scripts/, tests/, docs/openapi.yaml
+├── frontend/         React app: src/ (features, components, pages, api), e2e/
+├── .github/workflows CI for backend and frontend
+├── DEPLOYMENT.md
+└── CONTRIBUTING.md
 ```
 
----
+## Credits
 
-## 📄 License
+Place photos come from Wikimedia Commons; each photo is credited with its author and licence on the place's page.
 
-Private project — all rights reserved.
+## License
+
+Private project. All rights reserved.
+
+## Author
+
+**Minazur Rahman Minhaz** · [GitHub](https://github.com/MinazurRahman) · [LinkedIn](https://www.linkedin.com/in/minazur-rahman-290131239/)
