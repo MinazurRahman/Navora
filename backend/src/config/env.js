@@ -73,7 +73,7 @@ const envSchema = z.object({
 
   // AI assistant. Off by default: the app and CI run without any AI service.
   AI_ENABLED: z.enum(['true', 'false']).default('false'),
-  AI_PROVIDER: z.enum(['ollama']).default('ollama'),
+  AI_PROVIDER: z.enum(['ollama', 'groq']).default('ollama'),
   // Local/self-hosted Ollama (no authentication: never point plain http at a public host), or
   // Ollama's cloud API (https://ollama.com) together with OLLAMA_API_KEY.
   OLLAMA_BASE_URL: z
@@ -83,6 +83,13 @@ const envSchema = z.object({
   // Secret. Sent as a Bearer token, and only over https.
   OLLAMA_API_KEY: z.string().trim().min(1).max(500).optional(),
   OLLAMA_MODEL: z.string().regex(/^[A-Za-z0-9._:/-]{1,100}$/, 'must be an Ollama model tag like llama3.2:3b').default('llama3.2:3b'),
+  // Groq OpenAI-compatible API (https://console.groq.com/keys). Free tier available.
+  GROQ_BASE_URL: z
+    .string()
+    .regex(/^https?:\/\/[^/\s]+(?:\/[^\s]*[^/\s/])?$/, 'must be a base URL like https://api.groq.com/openai/v1 (no trailing slash)')
+    .default('https://api.groq.com/openai/v1'),
+  GROQ_API_KEY: z.string().trim().min(1).max(500).optional(),
+  GROQ_MODEL: z.string().regex(/^[A-Za-z0-9._:/-]{1,100}$/, 'must be a Groq model ID like qwen/qwen3.8-27b').default('qwen/qwen3.8-27b'),
   // Upper bound for one AI call; keep below HTTP_KEEP_ALIVE_TIMEOUT_MS and the load balancer's timeout.
   AI_TIMEOUT_MS: intInRange(1_000, 60_000).default(30_000),
   AI_MAX_OUTPUT_TOKENS: intInRange(64, 2_048).default(600),
@@ -122,6 +129,12 @@ export function parseEnv(source) {
   }
   if (e.OLLAMA_API_KEY && !e.OLLAMA_BASE_URL.startsWith('https://')) {
     throw new Error('Invalid environment configuration:\n  - OLLAMA_API_KEY: needs an https OLLAMA_BASE_URL (the key must never travel unencrypted)');
+  }
+  if (e.GROQ_API_KEY && !e.GROQ_BASE_URL.startsWith('https://')) {
+    throw new Error('Invalid environment configuration:\n  - GROQ_API_KEY: needs an https GROQ_BASE_URL (the key must never travel unencrypted)');
+  }
+  if (e.AI_ENABLED === 'true' && e.AI_PROVIDER === 'groq' && !e.GROQ_API_KEY) {
+    throw new Error('Invalid environment configuration:\n  - GROQ_API_KEY: required when AI_ENABLED=true and AI_PROVIDER=groq');
   }
   if (e.AI_MAX_OUTPUT_TOKENS * 2 > e.AI_CONTEXT_WINDOW_TOKENS) {
     throw new Error('Invalid environment configuration:\n  - AI_MAX_OUTPUT_TOKENS: must be at most half of AI_CONTEXT_WINDOW_TOKENS (the rest is for the prompt)');
@@ -178,6 +191,7 @@ export function parseEnv(source) {
       contextWindowTokens: e.AI_CONTEXT_WINDOW_TOKENS,
       maxConcurrent: e.AI_MAX_CONCURRENT,
       ollama: Object.freeze({ baseUrl: e.OLLAMA_BASE_URL, model: e.OLLAMA_MODEL, apiKey: e.OLLAMA_API_KEY ?? null }),
+      groq: Object.freeze({ baseUrl: e.GROQ_BASE_URL, model: e.GROQ_MODEL, apiKey: e.GROQ_API_KEY ?? null }),
     }),
   });
 }
@@ -210,7 +224,7 @@ export function productionWarnings(config) {
   if (config.maps.provider === 'estimate') {
     warnings.push('MAP_PROVIDER=estimate: itineraries use distance-based travel-time estimates, not road routing.');
   }
-  if (config.ai.enabled) {
+  if (config.ai.enabled && config.ai.provider === 'ollama') {
     const { protocol, hostname } = new URL(config.ai.ollama.baseUrl);
     if (hostname === 'ollama.com') {
       warnings.push("OLLAMA_BASE_URL=https://ollama.com: trip details are sent to Ollama's cloud. Prefer a local or self-hosted model where that matters.");
@@ -218,6 +232,9 @@ export function productionWarnings(config) {
     if (protocol === 'http:' && !isPrivateHost(hostname)) {
       warnings.push(`OLLAMA_BASE_URL=${config.ai.ollama.baseUrl}: plain http to a non-private host. Ollama has no authentication and trip details would travel unencrypted; keep it on localhost or a private network.`);
     }
+  }
+  if (config.ai.enabled && config.ai.provider === 'groq') {
+    warnings.push("AI_PROVIDER=groq: trip details are sent to Groq's cloud API. Prefer a local or self-hosted model where that matters.");
   }
   if (config.mail.provider === 'log') {
     warnings.push('MAIL_PROVIDER=log: no mail is sent; password reset links only appear in the server log.');

@@ -119,6 +119,7 @@ describe('parseEnv', () => {
       contextWindowTokens: 8_192,
       maxConcurrent: 2,
       ollama: { baseUrl: 'http://localhost:11434', model: 'llama3.2:3b', apiKey: null },
+      groq: { baseUrl: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b', apiKey: null },
     });
   });
 
@@ -151,6 +152,21 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, OLLAMA_API_KEY: 'test-key' })).toThrow(/OLLAMA_API_KEY: needs an https OLLAMA_BASE_URL/);
     const production = parseEnv({ ...base, NODE_ENV: 'production', AI_ENABLED: 'true', OLLAMA_BASE_URL: 'https://ollama.com', OLLAMA_API_KEY: 'test-key' });
     expect(productionWarnings(production).some((w) => w.includes("Ollama's cloud"))).toBe(true);
+  });
+
+  it('parses and validates Groq settings', () => {
+    const groq = parseEnv({ ...base, AI_ENABLED: 'true', AI_PROVIDER: 'groq', GROQ_API_KEY: 'test-groq-key', GROQ_MODEL: 'openai/gpt-oss-20b' });
+    expect(groq.ai.provider).toBe('groq');
+    expect(groq.ai.groq).toEqual({ baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', apiKey: 'test-groq-key' });
+
+    expect(() => parseEnv({ ...base, AI_ENABLED: 'true', AI_PROVIDER: 'groq' })).toThrow(/GROQ_API_KEY: required/);
+    expect(() => parseEnv({ ...base, GROQ_BASE_URL: 'http://api.groq.com/openai/v1', GROQ_API_KEY: 'test-groq-key' })).toThrow(/GROQ_API_KEY: needs an https GROQ_BASE_URL/);
+    expect(() => parseEnv({ ...base, GROQ_BASE_URL: 'https://api.groq.com/openai/v1/' })).toThrow(/GROQ_BASE_URL/);
+    expect(() => parseEnv({ ...base, GROQ_MODEL: 'bad model' })).toThrow(/GROQ_MODEL/);
+
+    const production = parseEnv({ ...base, NODE_ENV: 'production', AI_ENABLED: 'true', AI_PROVIDER: 'groq', GROQ_API_KEY: 'test-groq-key' });
+    expect(productionWarnings(production).some((w) => w.includes("Groq's cloud"))).toBe(true);
+    expect(productionWarnings(production).some((w) => w.includes('OLLAMA_BASE_URL'))).toBe(false);
   });
 
   it('parses the AI context window and concurrency limits', () => {
